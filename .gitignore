@@ -1,8 +1,27 @@
-*.py[co]
-*.sw[pon]
-duolingo_api.egg-info
-.tox/
-.coverage
-dev
-dev/*
+```
+# Compiled Python files
+*.pyc
+__pycache__/
+
+# Virtual environments
+venv/
+.venv/
+.env
+.env.local
+*.env.*
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.swp
+
+# Editors
+.vscode/
+.idea/
+
+# Build/dist directories
+build/
 dist/
+```
