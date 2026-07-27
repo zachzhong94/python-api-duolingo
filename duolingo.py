@@ -4,7 +4,6 @@ import json
 import random
 
 import requests
-from werkzeug.datastructures import MultiDict
 
 __version__ = "0.3"
 __author__ = "Kartik Talwar"
@@ -82,7 +81,7 @@ class Duolingo(object):
         request = self._make_req(url)
         try:
             return request.json()
-        except:
+        except Exception:
             raise Exception('Could not get activity stream')
 
     def get_leaderboard(self, unit=None, before=None):
@@ -108,8 +107,8 @@ class Duolingo(object):
 
         self.leader_data = self._make_req(url).json()
         data = []
-        for result in iter(self.get_friends()):
-            for value in iter(self.leader_data['ranking']):
+        for result in self.get_friends():
+            for value in self.leader_data['ranking']:
                 if result['id'] == int(value):
                     temp = {'points': int(self.leader_data['ranking'][value]),
                             'unit': unit,
@@ -167,7 +166,7 @@ class Duolingo(object):
             parse = request.json()['tracking_properties']
             if parse['learning_language'] == lang:
                 self.user_data = Struct(**self._get_data())
-        except:
+        except Exception:
             raise Exception('Failed to switch language')
 
     def _get_data(self):
@@ -182,14 +181,13 @@ class Duolingo(object):
         data = {}
 
         for key in keys:
-            if type(array) == dict:
+            if isinstance(array, dict):
                 data[key] = array[key]
             else:
                 data[key] = getattr(array, key, None)
 
         return data
 
-    @staticmethod
     def _compute_dependency_order(skills):
         """
         Add a field to each skill indicating the order it was learned
@@ -198,25 +196,28 @@ class Duolingo(object):
         """
         # Key skills by first dependency. Dependency sets can be uniquely
         # identified by one dependency in the set.
-        dependency_to_skill = MultiDict([(skill['dependencies_name'][0]
-                                          if skill['dependencies_name']
-                                          else '',
-                                          skill)
-                                         for skill in skills])
+        dependency_to_skill = {}
+        for skill in skills:
+            key = (skill['dependencies_name'][0]
+                   if skill['dependencies_name']
+                   else '')
+            if key not in dependency_to_skill:
+                dependency_to_skill[key] = []
+            dependency_to_skill[key].append(skill)
 
         # Start with the first skill and trace the dependency graph through
         # skill, setting the order it was learned in.
         index = 0
         previous_skill = ''
         while True:
-            for skill in dependency_to_skill.getlist(previous_skill):
+            for skill in dependency_to_skill.get(previous_skill, []):
                 skill['dependency_order'] = index
             index += 1
 
             # Figure out the canonical dependency for the next set of skills.
             skill_names = set([skill['name']
                                for skill in
-                               dependency_to_skill.getlist(previous_skill)])
+                               dependency_to_skill.get(previous_skill, [])])
             canonical_dependency = skill_names.intersection(
                 set(dependency_to_skill.keys()))
             if canonical_dependency:
@@ -325,7 +326,7 @@ class Duolingo(object):
 
     def get_friends(self):
         """Get user's friends."""
-        for k, v in iter(self.user_data.language_data.items()):
+        for k, v in self.user_data.language_data.items():
             data = []
             for friend in v['points_ranking_data']:
                 temp = {'username': friend['username'],
@@ -408,7 +409,7 @@ class Duolingo(object):
         request = self.session.get(url)
         try:
             return request.json()
-        except:
+        except Exception:
             raise Exception('Could not get translations')
 
     def get_vocabulary(self, language_abbr=None):
@@ -441,7 +442,7 @@ class Duolingo(object):
         if self._cloudfront_server_url:
             return self._cloudfront_server_url
 
-        server_list = re.search('//.+\.cloudfront\.net', self._homepage)
+        server_list = re.search(r'//.+\.cloudfront\.net', self._homepage)
         self._cloudfront_server_url = "https:{}".format(server_list.group(0))
 
         return self._cloudfront_server_url
@@ -449,7 +450,7 @@ class Duolingo(object):
     _tts_voices = None
 
     def _process_tts_voices(self):
-        voices_js = re.search('duo\.tts_multi_voices = {.+};',
+        voices_js = re.search(r'duo\.tts_multi_voices = {.+};',
                               self._homepage).group(0)
 
         voices = voices_js[voices_js.find("{"):voices_js.find("}") + 1]
